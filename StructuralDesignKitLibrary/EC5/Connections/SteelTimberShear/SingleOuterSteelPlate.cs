@@ -1,10 +1,10 @@
-﻿using StructuralDesignKitLibrary.Connections.Interface;
-using StructuralDesignKitLibrary.Materials;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using StructuralDesignKitLibrary.Connections.Interface;
+using StructuralDesignKitLibrary.Materials;
 
 namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 {
@@ -14,7 +14,7 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 
 		public IFastener Fastener { get; set; }
 		public double SteelPlateThickness { get; set; }
-		public bool isTkickPlate { get; set; }
+		public bool isThickPlate { get; set; }
 		public bool isThinPlate { get; set; }
 		public double Angle { get; set; }
 		public IMaterialTimber Timber { get; set; }
@@ -43,39 +43,42 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 			ComputeFailingModes();
 
 			//double capacityThinPlate = Math.Min(Capacities[0], Capacities[1]);
-            double capacityThinPlate = Math.Min(Capacities[0], Capacities[1]); //MODES A and B
-            int thinPlateFailureMode = 0;
-            if (Capacities[1] < Capacities[0]) thinPlateFailureMode = 1;
+			double capacityThinPlate = Math.Min(Capacities[0], Capacities[1]); //MODES A and B
+			int thinPlateFailureMode = 0;
+			if (Capacities[1] < Capacities[0]) thinPlateFailureMode = 1;
 
-            //double capacityThickPlate = Capacities.GetRange(2, 3).Min();
-            double capacityThickPlate = Capacities.GetRange(2, 3).Min(); //GET MODES C-D-E
-            int thickPlateFailureMode = 2 + (Capacities.GetRange(2, 3).IndexOf(capacityThickPlate));
+			//double capacityThickPlate = Capacities.GetRange(2, 3).Min();
+			double capacityThickPlate = Capacities.GetRange(2, 3).Min(); //GET MODES C-D-E
+			int thickPlateFailureMode = 2 + (Capacities.GetRange(2, 3).IndexOf(capacityThickPlate));
 
-            //case thin plate
-            //if (SteelPlateThickness <= 0.5 * Fastener.Diameter) Capacity = capacityThinPlate;
-            if (SteelPlateThickness <= 0.5 * Fastener.Diameter)
-            {
-                Capacity = capacityThinPlate;
-                FailureMode = FailureModes[thinPlateFailureMode];
-            }
+			isThinPlate = SteelPlateThickness <= 0.5 * Fastener.Diameter;
+			isThickPlate = SteelPlateThickness >= Fastener.Diameter;
 
-            //case thick plate
-            //else if (SteelPlateThickness >= Fastener.Diameter) Capacity = capacityThickPlate;
-            else if (SteelPlateThickness >= Fastener.Diameter)
-            {
-                Capacity = capacityThickPlate;
-                FailureMode = FailureModes[thickPlateFailureMode];
-            }
+			//case thin plate
+			//if (SteelPlateThickness <= 0.5 * Fastener.Diameter) Capacity = capacityThinPlate;
+			if (isThinPlate)
+			{
+				Capacity = capacityThinPlate;
+				FailureMode = FailureModes[thinPlateFailureMode];
+			}
 
-            //Case interpolation between thin and thick plate
-            //else Capacity = Utilities.SDKUtilities.LinearInterpolation(steelPlateThickness, 0.5 * Fastener.Diameter, capacityThinPlate, Fastener.Diameter, capacityThickPlate);
-            else
-            {
-                Capacity = Utilities.SDKUtilities.LinearInterpolation(steelPlateThickness, 0.5 * Fastener.Diameter, capacityThinPlate, Fastener.Diameter, capacityThickPlate);
-                FailureMode = "Interpolation between thin mode " + FailureModes[thinPlateFailureMode] + " and thick mode " + FailureModes[thickPlateFailureMode];
-            }
+			//case thick plate
+			//else if (SteelPlateThickness >= Fastener.Diameter) Capacity = capacityThickPlate;
+			else if (isThickPlate)
+			{
+				Capacity = capacityThickPlate;
+				FailureMode = FailureModes[thickPlateFailureMode];
+			}
 
-            //FailureMode = FailureModes[Capacities.IndexOf(Capacities.Min())];
+			//Case interpolation between thin and thick plate
+			//else Capacity = Utilities.SDKUtilities.LinearInterpolation(steelPlateThickness, 0.5 * Fastener.Diameter, capacityThinPlate, Fastener.Diameter, capacityThickPlate);
+			else
+			{
+				Capacity = Utilities.SDKUtilities.LinearInterpolation(steelPlateThickness, 0.5 * Fastener.Diameter, capacityThinPlate, Fastener.Diameter, capacityThickPlate);
+				FailureMode = "Interpolation between thin mode " + FailureModes[thinPlateFailureMode] + " and thick mode " + FailureModes[thickPlateFailureMode];
+			}
+
+			//FailureMode = FailureModes[Capacities.IndexOf(Capacities.Min())];
 
 			ComputeStiffnesses();
 		}
@@ -83,10 +86,14 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 
 		public void ComputeFailingModes()
 		{
-			Fastener.ComputeEmbedmentStrength(Timber, Angle);
+			Fastener.ComputeEmbedmentStrength(Timber, Angle, TimberThickness);
 			double capacity = 0;
-			Fastener.ComputeWithdrawalStrength(this);
-			double RopeEffectCapacity = Fastener.FaxRk / 4;
+			double RopeEffectCapacity = 0;
+			if (RopeEffect)
+			{
+				Fastener.ComputeWithdrawalStrength(this);
+				RopeEffectCapacity = Fastener.FaxRk / 4;
+			}
 
 			//Failure mode according to EN 1995-1-1 Eq (8.10)
 

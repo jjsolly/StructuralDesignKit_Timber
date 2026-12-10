@@ -274,23 +274,32 @@ namespace StructuralDesignKitLibrary.Materials
         [Description("Update the material properties based on the size modification factor")]
         public void UpdateBaubucheProperties(int b, int h)
         {
+            // Reset from base characteristic values first so repeated calls are idempotent
+            double baseFmyk = MaterialTimberBaubuche.fmyk[Grade];
+            double baseFmzk = MaterialTimberBaubuche.fmzk[Grade];
+            double baseFt0k = MaterialTimberBaubuche.ft0k[Grade];
+            double baseFc0k = MaterialTimberBaubuche.fc0k[Grade];
+            double baseFvk = MaterialTimberBaubuche.fvk[Grade];
+
             //Update bending strength flatwise (Y axis):
-            Fmyk = Math.Min(Fmyk*Math.Pow((600 / (double)h), 0.1),91.7);
+            Fmyk = Math.Min(baseFmyk * Math.Pow((600 / (double)h), 0.1), 91.7); //equation d) from page 11 of the guide. Limit of 91.7 from page 11 table allowable range 
 
             //Update bending strength edgewise (Z axis) according to design guide P.11:
-            if (b > 300)Fmzk *= Math.Pow(300 / (double)h, 0.12);
+            Fmzk = baseFmzk;
+            if (b > 300) Fmzk *= Math.Pow(300 / (double)b, 0.12);
             if (b > 1200) throw new Exception("Baubuche Block gluing is limited to 1200mm according to ETA-14/0354");
 
             //Update tension strength:
-            Ft0k= Math.Min(Ft0k*Math.Pow(600 / Math.Max((double)h, (double)b), 0.1),73);
+            Ft0k = Math.Min(baseFt0k * Math.Pow(600 / Math.Max((double)h, (double)b), 0.1), 73);
 
             //Update compression parallel to the grain strength:
+            Fc0k = baseFc0k;
             var kc = Math.Min(1.18, 0.0009 * (double)h + 0.892);
             if (h > 120) Fc0k *= kc;
 
             //Update shear strength:
             var kvh = Math.Pow(600 / (double)h, 0.13);
-            Fvk = Math.Min(Fvk*kvh,5.8);
+            Fvk = Math.Min(baseFvk * kvh, 5.8);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using StructuralDesignKitLibrary.Materials;
+using StructuralDesignKitLibrary.Materials;
 using static StructuralDesignKitLibrary.EC5.EC5_Utilities;
 using System;
 using System.Collections.Generic;
@@ -12,19 +12,42 @@ namespace StructuralDesignKitLibrary.EC5
 {
     public static class EC5_MemberCheck
     {
+        private static bool RequiresColumnBucklingCheck(CrossSectionRectangular crossSection, IMaterialTimber timber, double leff_y_m, double leff_z_m)
+        {
+            double iy = crossSection.H / Math.Sqrt(12.0);
+            double iz = crossSection.B / Math.Sqrt(12.0);
+
+            double lambdaRelY = (leff_y_m * 1000.0 / iy) / Math.PI * Math.Sqrt(timber.Fc0k / timber.E0_005);
+            double lambdaRelZ = (leff_z_m * 1000.0 / iz) / Math.PI * Math.Sqrt(timber.Fc0k / timber.E0_005);
+
+            // EN 1995-1-1 §6.3.2(2): Where both lambda_rel,y <= 0.3 and lambda_rel,z <= 0.3, §6.2.4 Eq(6.19)-(6.20) apply instead of §6.3.2
+            return lambdaRelY > 0.3 || lambdaRelZ > 0.3;
+        }
 
         /// <summary>
-        /// Tension parallel to the grain EN 1995-1 §6.1.2 - Eq(6.1)
+        /// ULS cross-section and member stability verification for a rectangular timber member according to EN 1995-1-1
         /// </summary>
-        /// <param name="Sig0_t_d">Design tensile stress</param>
-        /// <param name="material">Material Object</param>
-        /// <param name="Kmod">modification factor</param>
-        /// <param name="Ym">Material Safety factor</param>
-        /// <param name="Kh">Size Factor for Cross section</param>
-        /// <param name="Kl_LVL">Mofification factor for LVL member length</param>
-        /// <returns>Design ratio for Tension parallel to the grain according to EN 1995-1 §6.1.2 - Eq(6.1)</returns>
+        /// <param name="crossSection">Rectangular cross-section (dimensions B, H in [mm])</param>
+        /// <param name="kmod">Load-duration and service-class modification factor</param>
+        /// <param name="gamma_M">Partial factor for material properties</param>
+        /// <param name="leff_y">Effective buckling length for major-axis (Y) bending / buckling in [m]</param>
+        /// <param name="leff_z">Effective buckling length for minor-axis (Z) bending / buckling in [m]</param>
+        /// <param name="Fx">Design axial force in [kN] (Fx &gt; 0 tension, Fx &lt; 0 compression)</param>
+        /// <param name="Fy">Design shear force along Y (width B) in [kN]</param>
+        /// <param name="Fz">Design shear force along Z (depth H) in [kN]</param>
+        /// <param name="Mx">Design torsional moment about X in [kN·m]</param>
+        /// <param name="My">Design bending moment about major axis Y in [kN·m]</param>
+        /// <param name="Mz">Design bending moment about minor axis Z in [kN·m]</param>
+        /// <param name="report">Output text summary of evaluated clause utilisations</param>
+        /// <returns>Maximum governing design utilisation ratio across applicable EN 1995-1-1 clauses</returns>
         [Description("Rectangular Section Check to EN 1995-1")]
-        public static double RectangularMemberCheck(CrossSectionRectangular crossSection, double kmod, double gamma_M, double leff_y, double leff_z, double Fx, double Fy, double Fz, double Mx, double My, double Mz, out List<string> report) 
+        public static double RectangularMemberCheck(CrossSectionRectangular crossSection, double kmod, double gamma_M, double leff_y, double leff_z, double Fx, double Fy, double Fz, double Mx, double My, double Mz, out List<string> report)
+        {
+            return RectangularMemberCheck(crossSection, kmod, gamma_M, leff_y, leff_z, Math.Max(leff_y, leff_z), Fx, Fy, Fz, Mx, My, Mz, out report);
+        }
+
+        [Description("Rectangular Section Check to EN 1995-1")]
+        public static double RectangularMemberCheck(CrossSectionRectangular crossSection, double kmod, double gamma_M, double leff_y, double leff_z, double memberLength_m, double Fx, double Fy, double Fz, double Mx, double My, double Mz, out List<string> report) 
         {
             //No Fire Checks
 
@@ -44,9 +67,9 @@ namespace StructuralDesignKitLibrary.EC5
             double khz = EC5.EC5_Factors.Kh_Bending(crossSectionMaterial, crossSection.B);
             double kht = EC5.EC5_Factors.Kh_Tension(crossSectionMaterial, crossSection.B, crossSection.H);
             double kl_lvl = 1.0;
-            if(crossSectionMaterial.Type==TimberType.LVL | crossSectionMaterial.Type == TimberType.Baubuche)
+            if (crossSectionMaterial.Type == TimberType.LVL || crossSectionMaterial.Type == TimberType.Baubuche)
             {
-                kl_lvl = EC5.EC5_Factors.Kl_LVL(crossSectionMaterial.Type,Math.Max(leff_y,leff_z));
+                kl_lvl = EC5.EC5_Factors.Kl_LVL(crossSectionMaterial.Type, memberLength_m * 1000.0);
             }
 
             //Add some lines to the report
@@ -161,8 +184,8 @@ namespace StructuralDesignKitLibrary.EC5
 
             //Stability of Members
 
-            // Clause 6.3.2 - column buckling - equations 6.23 & 6.24
-            if (sig_c0d > 0.0)
+            // Clause 6.3.2 - column buckling - equations 6.23 & 6.24 (only when lambda_rel,y > 0.3 or lambda_rel,z > 0.3 per §6.3.2(2))
+            if (sig_c0d > 0.0 && RequiresColumnBucklingCheck(crossSection, crossSectionMaterial, leff_y, leff_z))
             {
                 double check632 = EC5.EC5_CrossSectionCheck.BendingAndBuckling(sig_myd, sig_mzd, sig_c0d, leff_y, leff_z, crossSection, crossSectionMaterial, kmod, gamma_M,khy,khz,false);
 
@@ -188,6 +211,11 @@ namespace StructuralDesignKitLibrary.EC5
 
         public static double RectangularMemberCheck_Fire(CrossSectionRectangular crossSection, double kmod, double gamma_M, double leff_y, double leff_z, int fireMinutes, List<bool> sidesExposed, double Fx, double Fy, double Fz, double Mx, double My, double Mz, out List<string> report)
         {
+            return RectangularMemberCheck_Fire(crossSection, kmod, gamma_M, leff_y, leff_z, Math.Max(leff_y, leff_z), fireMinutes, sidesExposed, Fx, Fy, Fz, Mx, My, Mz, out report);
+        }
+
+        public static double RectangularMemberCheck_Fire(CrossSectionRectangular crossSection, double kmod, double gamma_M, double leff_y, double leff_z, double memberLength_m, int fireMinutes, List<bool> sidesExposed, double Fx, double Fy, double Fz, double Mx, double My, double Mz, out List<string> report)
+        {
             //Initialize variables
             report = new List<string>();
             List<double> utilisations = new List<double>();
@@ -206,9 +234,9 @@ namespace StructuralDesignKitLibrary.EC5
             double khz = EC5.EC5_Factors.Kh_Bending(crossSectionMaterial, crossSection.B);
             double kht = EC5.EC5_Factors.Kh_Tension(crossSectionMaterial, crossSection.B, crossSection.H);
             double kl_lvl = 1.0;
-            if (crossSectionMaterial.Type == TimberType.LVL | crossSectionMaterial.Type == TimberType.Baubuche)
+            if (crossSectionMaterial.Type == TimberType.LVL || crossSectionMaterial.Type == TimberType.Baubuche)
             {
-                kl_lvl = EC5.EC5_Factors.Kl_LVL(crossSectionMaterial.Type, Math.Max(leff_y, leff_z));
+                kl_lvl = EC5.EC5_Factors.Kl_LVL(crossSectionMaterial.Type, memberLength_m * 1000.0);
             }
 
             //Add some lines to the report
@@ -322,8 +350,8 @@ namespace StructuralDesignKitLibrary.EC5
 
             //Stability of Members
 
-            // Clause 6.3.2 - column buckling - equations 6.23 & 6.24
-            if (sig_c0d > 0.0)
+            // Clause 6.3.2 - column buckling - equations 6.23 & 6.24 (only when lambda_rel,y > 0.3 or lambda_rel,z > 0.3 per §6.3.2(2))
+            if (sig_c0d > 0.0 && RequiresColumnBucklingCheck(crossSection, crossSectionMaterial, leff_y, leff_z))
             {
                 double check632 = EC5.EC5_CrossSectionCheck.BendingAndBuckling(sig_myd, sig_mzd, sig_c0d, leff_y, leff_z, crossSection, crossSectionMaterial, kmod, gamma_M, khy, khz, true);
 

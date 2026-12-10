@@ -1,10 +1,10 @@
-﻿using StructuralDesignKitLibrary.Connections.Interface;
-using StructuralDesignKitLibrary.Materials;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using StructuralDesignKitLibrary.Connections.Interface;
+using StructuralDesignKitLibrary.Materials;
 
 namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 {
@@ -14,7 +14,7 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 		#region properties
 		public IFastener Fastener { get; set; }
 		public double SteelPlateThickness { get; set; }
-		public bool isTkickPlate { get; set; }
+		public bool isThickPlate { get; set; }
 		public bool isThinPlate { get; set; }
 		public double Angle { get; set; }
 		public IMaterialTimber Timber { get; set; }

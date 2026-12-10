@@ -1,12 +1,12 @@
-﻿using StructuralDesignKitLibrary.CrossSections.Interfaces;
-using StructuralDesignKitLibrary.Materials;
-using static StructuralDesignKitLibrary.EC5.EC5_Utilities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using StructuralDesignKitLibrary.CrossSections;
 using System.Security.Policy;
+using StructuralDesignKitLibrary.CrossSections;
+using StructuralDesignKitLibrary.CrossSections.Interfaces;
+using StructuralDesignKitLibrary.Materials;
+using static StructuralDesignKitLibrary.EC5.EC5_Utilities;
 
 namespace StructuralDesignKitLibrary.EC5
 {
@@ -401,16 +401,16 @@ namespace StructuralDesignKitLibrary.EC5
         /// <returns>Return the largest value of the 4 equations considered</returns>
         /// <exception cref="Exception"></exception>
         [Description("Lateral Torsional buckling according to EN 1995-1-1 §6.3.3 Eq(6.33) + Eq(6.35) (and DIN Eq. NA.60 + NA.61 when extendedInteractions enabled)")]
-        public static double LateralTorsionalBuckling(double SigMyd, double SigMzd, double Sig0_c_d, double Leff_Y, double Leff_Z, double Leff_LTB, CrossSectionRectangular crossSection, IMaterial material, double Kmod, double Ym, double khy = 1, double khz = 1, bool FireCheck = false, bool? extendedInteractions = null)
+        public static double LateralTorsionalBuckling(double SigMyd, double SigMzd, double Sig0_c_d, double Leff_Y, double Leff_Z, double Leff_LTB, CrossSectionRectangular crossSection, IMaterial material, double Kmod, double Ym, double khy = 1, double khz = 1, bool FireCheck = false, bool? extendedInteractions = null, LoadHeightPosition loadPosition = LoadHeightPosition.CompressionEdge)
         {
-            List <double> resultList = new List<double>();
-            double util = LateralTorsionalBuckling(SigMyd, SigMzd, Sig0_c_d, Leff_Y, Leff_Z, Leff_LTB, crossSection, material, Kmod, Ym, out resultList, khy, khz, FireCheck, extendedInteractions);
+            List<double> resultList = new List<double>();
+            double util = LateralTorsionalBuckling(SigMyd, SigMzd, Sig0_c_d, Leff_Y, Leff_Z, Leff_LTB, crossSection, material, Kmod, Ym, out resultList, khy, khz, FireCheck, extendedInteractions, loadPosition);
 
             List<double> results = resultList.OrderByDescending(p => p).ToList();
             return results[0];
         }
 
-        public static double LateralTorsionalBuckling(double SigMyd, double SigMzd, double Sig0_c_d, double Leff_Y, double Leff_Z, double Leff_LTB, CrossSectionRectangular crossSection, IMaterial material, double Kmod, double Ym, out List<double> resultList, double khy = 1, double khz = 1, bool FireCheck = false, bool? extendedInteractions = null)
+        public static double LateralTorsionalBuckling(double SigMyd, double SigMzd, double Sig0_c_d, double Leff_Y, double Leff_Z, double Leff_LTB, CrossSectionRectangular crossSection, IMaterial material, double Kmod, double Ym, out List<double> resultList, double khy = 1, double khz = 1, bool FireCheck = false, bool? extendedInteractions = null, LoadHeightPosition loadPosition = LoadHeightPosition.CompressionEdge)
         {
 
             if (!(material is IMaterialTimber)) throw new Exception("This method is currently only implemented for timber materials");
@@ -426,12 +426,11 @@ namespace StructuralDesignKitLibrary.EC5
             }
 
             var timber = (IMaterialTimber)material;
-            double fmy_k = timber.Fmyk;
-            double fmz_k = timber.Fmzk;
-            double fc0_k = timber.Fc0k;
+            double fmy_d = timber.Fmyk * khy * Kmod / Ym * kfi;
+            double fmz_d = timber.Fmzk * khz * Kmod / Ym * kfi;
+            double fc0_d = timber.Fc0k * Kmod / Ym * kfi;
 
-
-            double kcrit = EC5_Factors.Kcrit(material, crossSection, Leff_LTB, FireCheck);
+            double kcrit = EC5_Factors.Kcrit(material, crossSection, Leff_LTB, FireCheck, loadPosition, khy);
             List<double> kc = EC5_Factors.Kc(crossSection, material, Leff_Y, Leff_Z, FireCheck);
 
             double Eq6_33 = 0;
@@ -439,13 +438,11 @@ namespace StructuralDesignKitLibrary.EC5
             double EqNA_60 = 0;
             double EqNA_61 = 0;
 
-
             //The decision has been taken to disregard the clause specifying that Eq(6.33) should be considered only when a moment My acts alone without any accompanying force
             //To our appreciation, this could lead to unsafe designs as a small compressive forces could eventually result in a much lower utilisation ratio
 
-
-            Eq6_33 = SigMyd / (kcrit * fmy_k * Kmod / Ym * kfi);
-            Eq6_35 = Math.Pow(SigMyd / (kcrit * fmy_k * Kmod / Ym * kfi), 2) + Sig0_c_d / (kc[1] * fc0_k * Kmod / Ym * kfi);
+            Eq6_33 = SigMyd / (kcrit * fmy_d);
+            Eq6_35 = Math.Pow(SigMyd / (kcrit * fmy_d), 2) + Sig0_c_d / (kc[1] * fc0_d);
 
             var cs = (CrossSectionRectangular)crossSection;
             bool useExtended = EC5_Settings.ResolveExtendedInteractionChecks(extendedInteractions);
@@ -453,10 +450,9 @@ namespace StructuralDesignKitLibrary.EC5
             // According to DIN EN 1995-1-1/NA §NA.7 (active for Germany_DIN or when extendedInteractions enabled)
             if (useExtended && (cs.H / (double)cs.B >= 4.0 || (SigMyd > 0 && SigMzd > 0)))
             {
-                EqNA_60 = Sig0_c_d / (kc[0] * fc0_k * Kmod / Ym * kfi) + SigMyd / (kcrit * fmy_k * Kmod / Ym * kfi) + Math.Pow(SigMzd / (fmz_k * Kmod / Ym * kfi), 2);
-                EqNA_61 = Sig0_c_d / (kc[1] * fc0_k * Kmod / Ym * kfi) + Math.Pow(SigMyd / (kcrit * fmy_k * Kmod / Ym * kfi), 2) + SigMzd / (fmz_k * Kmod / Ym * kfi);
+                EqNA_60 = Sig0_c_d / (kc[0] * fc0_d) + SigMyd / (kcrit * fmy_d) + Math.Pow(SigMzd / fmz_d, 2);
+                EqNA_61 = Sig0_c_d / (kc[1] * fc0_d) + Math.Pow(SigMyd / (kcrit * fmy_d), 2) + SigMzd / fmz_d;
             }
-
 
             List<double> results = new List<double>() { Eq6_33, Eq6_35, EqNA_60, EqNA_61 };
             resultList = results;

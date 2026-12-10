@@ -432,9 +432,12 @@ namespace StructuralDesignKitLibrary.EC5
 			if (crossSection is CrossSectionRectangular)
 			{
 				CrossSectionRectangular rectCS = (CrossSectionRectangular)crossSection;
+				double hMax = Math.Max(rectCS.H, rectCS.B);
+				double bMin = Math.Min(rectCS.H, rectCS.B);
 
-				//according to Baubuche design guide §4.1.8 Torsion and Eq (6.15) //Corrigendum August 2012 + Ammendment from 2014
-				Kshape = Math.Min(1 + 0.05 * rectCS.H / rectCS.B, 1.3);
+				//according to Baubuche design guide §4.1.8 Torsion and Eq (6.15) //Corrigendum August 2012 + Ammendment from 2014 (h = larger dimension, b = smaller dimension)
+				// EN 1995-1-1:2004+A2:2014 §6.1.8 Eq (6.15): h is the larger cross-sectional dimension, b is the smaller cross-sectional dimension
+				Kshape = Math.Min(1 + 0.05 * hMax / bMin, 1.3);
 
 			}
 			else throw new Exception("Currently only Rectangular Cross sections are covered for torsion check");
@@ -567,43 +570,71 @@ namespace StructuralDesignKitLibrary.EC5
 		/// <param name="material">Material object</param>
 		/// <param name="crossSection">Cross section object</param>
 		/// <param name="Leff">Lateral buckling effective length in m</param>
+		/// <param name="FireCheck">True for fire design check</param>
 		/// <returns>return the Kcrit factor</returns>
 		/// <exception cref="Exception"></exception>
 		public static double Kcrit(IMaterial material, CrossSectionRectangular crossSection, double Leff, bool FireCheck)
 		{
+			return Kcrit(material, crossSection, Leff, FireCheck, LoadHeightPosition.CompressionEdge);
+		}
 
-			
+		/// <summary>
+		/// factor which takes into account the reduced bending strength due to lateral buckling according to EN 1995-1 Eq(6.34)
+		/// </summary>
+		/// <param name="material">Material object</param>
+		/// <param name="crossSection">Cross section object</param>
+		/// <param name="Leff">Lateral buckling effective length in m</param>
+		/// <param name="FireCheck">True for fire design check</param>
+		/// <param name="loadPosition">Vertical load application height relative to centroid (EN 1995-1-1 §6.3.3(3) Table 6.1)</param>
+		/// <param name="khy">Optional bending size factor kh on fm,y,k per EN 1995-1-1 §3.2(3)/§3.3(3)/§3.4(3); if null, computed from material and crossSection.H</param>
+		/// <returns>return the Kcrit factor</returns>
+		/// <exception cref="Exception"></exception>
+		public static double Kcrit(IMaterial material, CrossSectionRectangular crossSection, double Leff, bool FireCheck, LoadHeightPosition loadPosition, double? khy = null)
+		{
 			Leff *= 1000;
-			Leff += crossSection.H;
 
-			//By default and for safety the length is increased by 2x beam height to consider that the load can be applied at the top of the beam
-			//Conservative - Need to introduce a new parameter
+			//By default and for safety the length is increased by 2x beam height to consider that the load can be applied at the top of the beam (EN 1995-1-1 §6.3.3(3) Table 6.1)
+			switch (loadPosition)
+			{
+				case LoadHeightPosition.CompressionEdge:
+					Leff += 2.0 * crossSection.H;
+					break;
+				case LoadHeightPosition.TensionEdge:
+					Leff = Math.Max(Leff - 0.5 * crossSection.H, 1.0);
+					break;
+				case LoadHeightPosition.Centroid:
+				default:
+					break;
+			}
 
 			if (!(material is IMaterialTimber)) throw new Exception("Kcrit can only be calculated fot timber material");
 			var timber = (IMaterialTimber)material;
 
 			double kcrit = 1;
-			//Fire factors
+			//Fire factors (EN 1995-1-2 §2.3 Eq. 2.2 & 2.3: both 20% fractile strength and 20% fractile stiffness properties multiply 5% values by kfi)
 			double kfi = 1;
 			if (FireCheck)
 			{
 				kfi = EC5_Factors.Kfi((IMaterialTimber)material);
 			}
 
-
+			double khy_eff = khy ?? EC5_Factors.Kh_Bending(timber, crossSection.H);
+			double E0_05_eff = timber.E0_005 * kfi;
+			double G0_05_eff = timber.G0_005 * kfi;
+			double fmyk_eff = timber.Fmyk * khy_eff * kfi;
 
 			double SigmaCrit = 0;
 
 			//According to DIN EN 1995-1 NA §6.3.3(2), for Glulam, characteristic elastic properties can be increased by a factor 1.4
-			if (timber.Type == TimberType.Glulam && EC5_Settings.ActiveNationalAnnex == NationalAnnex.Germany_DIN) SigmaCrit = Math.PI * Math.Sqrt(1.4 * kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			if (timber.Type == TimberType.Glulam && EC5_Settings.ActiveNationalAnnex == NationalAnnex.Germany_DIN) SigmaCrit = Math.PI * Math.Sqrt(1.4 * E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
 			//According to Pollmeier Design Guide 2019 P.18: "For beams made of BauBuche GL75 the product of the 5% ­quantile of the stifness variables
-			//E0,05 · G0,05 may be multiplied by the factor 1.2.
-			else if (timber.Type == TimberType.Baubuche) SigmaCrit = Math.PI * Math.Sqrt(1.2 * kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			//E0,05 · G0,05 may be multiplied by the factor 1.2.
+			else if (timber.Type == TimberType.Baubuche) SigmaCrit = Math.PI * Math.Sqrt(1.2 * E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
-			else SigmaCrit = Math.PI * Math.Sqrt(kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			else SigmaCrit = Math.PI * Math.Sqrt(E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
-			double lambdaRel_m = Math.Sqrt(timber.Fmyk / SigmaCrit);
+			double lambdaRel_m = Math.Sqrt(fmyk_eff / SigmaCrit);
 
 
 			if (lambdaRel_m <= 0.75) kcrit = 1;

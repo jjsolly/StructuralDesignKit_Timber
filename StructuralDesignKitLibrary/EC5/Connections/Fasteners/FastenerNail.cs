@@ -1,16 +1,16 @@
-﻿using StructuralDesignKitLibrary.Connections.Interface;
-using StructuralDesignKitLibrary.Connections.SteelTimberShear;
-using StructuralDesignKitLibrary.Connections.TimberTimberShear;
-using StructuralDesignKitLibrary.EC5;
-using StructuralDesignKitLibrary.EC5.Connections.Interface;
-using StructuralDesignKitLibrary.Materials;
-using StructuralDesignKitLibrary.Utilities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using StructuralDesignKitLibrary.Connections.Interface;
+using StructuralDesignKitLibrary.Connections.SteelTimberShear;
+using StructuralDesignKitLibrary.Connections.TimberTimberShear;
+using StructuralDesignKitLibrary.EC5;
+using StructuralDesignKitLibrary.EC5.Connections.Interface;
+using StructuralDesignKitLibrary.Materials;
+using StructuralDesignKitLibrary.Utilities;
 using static StructuralDesignKitLibrary.EC5.EC5_Utilities;
 
 namespace StructuralDesignKitLibrary.Connections.Fasteners
@@ -143,12 +143,12 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 				{
 					if (density <= 420)
 					{
-                        if (Diameter < 5) return 10 * Diameter;
-                        return 12 * Diameter;
-                    }
-                    if (density <= 500) return 15 * Diameter;
-                    else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
-                }
+						if (Diameter < 5) return 10 * Diameter;
+						return 12 * Diameter;
+					}
+					if (density <= 500) return 15 * Diameter;
+					else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
+				}
 			}
 
 			double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
@@ -181,17 +181,17 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		{
 			if (angle == null)
 			{
-                if (Predrilled) return 4 * Diameter;
-                if (density <= 420) return 5 * Diameter;
-                if (density <= 500) return 7 * Diameter;
-                else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
-            }
+				if (Predrilled) return 4 * Diameter;
+				if (density <= 420) return 5 * Diameter;
+				if (density <= 500) return 7 * Diameter;
+				else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
+			}
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
+			double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
 
 			if (Predrilled)
 			{
-				return (3 + Math.Sin(AngleRad)) * Diameter;
+				return (3 + Math.Abs(Math.Sin(AngleRad))) * Diameter;
 			}
 			else
 			{
@@ -216,11 +216,11 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		{
 			if (angle == null)
 			{
-                if (Predrilled) return (7 + 5) * Diameter;
-                if (density <= 420) return (10 + 5) * Diameter;
-                if (density <= 500) return (15 + 5) * Diameter;
-                else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
-            }
+				if (Predrilled) return (7 + 5) * Diameter;
+				if (density <= 420) return (10 + 5) * Diameter;
+				if (density <= 500) return (15 + 5) * Diameter;
+				else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
+			}
 
 			double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
 
@@ -273,27 +273,27 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		[Description("Define the Minimum spacing to loaded edge in mm")]
 		private double DefineA4tMin(double? angle, double density)
 		{
-            if (angle == null)
-            {
-                if (Predrilled)
-                {
-                    if (Diameter < 5) return (3 + 2) * Diameter;
-                    return (3 + 4) * Diameter;
-                }
-                if (density <= 420)
-                {
-                    if (Diameter < 5) return (5 + 2) * Diameter;
-                    return (5 + 5) * Diameter;
-                }
-                if (density <= 500)
-                {
-                    if (Diameter < 5) return (7 + 2) * Diameter;
-                    return (7 + 5) * Diameter;
-                }
-                else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
-            }
+			if (angle == null)
+			{
+				if (Predrilled)
+				{
+					if (Diameter < 5) return (3 + 2) * Diameter;
+					return (3 + 4) * Diameter;
+				}
+				if (density <= 420)
+				{
+					if (Diameter < 5) return (5 + 2) * Diameter;
+					return (5 + 5) * Diameter;
+				}
+				if (density <= 500)
+				{
+					if (Diameter < 5) return (7 + 2) * Diameter;
+					return (7 + 5) * Diameter;
+				}
+				else throw new Exception("With characteristic Density > 500kg/m³, nails must be predrilled");
+			}
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
+			double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
 
 			if (Predrilled)
 			{
@@ -397,11 +397,9 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 			List<string> CoveredTimber = new List<string>() { "Softwood", "Hardwood", "Glulam", "OSB" };
 			if (CoveredTimber.Contains(timber.Type.ToString()))
 			{
-
-
 				if (timber.Type == TimberType.Softwood || timber.Type == TimberType.Hardwood || timber.Type == TimberType.Glulam)
 				{
-					if (Diameter < 8)
+					if (Diameter <= 8) // EN 1995-1-1 §8.3.1.1(5): nails with diameters up to 8 mm
 					{
 						if (Predrilled)
 						{
@@ -418,13 +416,12 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 						FastenerBolt EquivalentBolt = new FastenerBolt(Diameter, Fuk);
 						EquivalentBolt.ComputeEmbedmentStrength(timber, angle);
 						Fhk = EquivalentBolt.Fhk;
-
 					}
-
-
 				}
 				else if (timber.Type == TimberType.OSB)
 				{
+					if (thickness <= 0) throw new Exception("Embedment strength calculation with OSB, a thickness must be provided");
+
 					if (Predrilled && EC5_Settings.ActiveNationalAnnex == EC5_Utilities.NationalAnnex.Germany_DIN)
 					{
 						//DIN EN 1995-1-1 (NA.17) eq (NA.127)
@@ -445,11 +442,9 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		}
 
 		/// <summary>
-		/// Nail withdrawal capacity according to EN 1995-1-1 §8.3.3
+		/// Nail withdrawal capacity according to EN 1995-1-1:2004+A2:2014 §8.3.2 Eq (8.23)-(8.26)
 		/// </summary>
 		/// <param name="ConnectionType">Type of connection to consider</param>
-		/// <param name="fax"></param>
-		/// <param name="fHead"></param>
 		/// <exception cref="Exception"></exception>
 		public void ComputeWithdrawalStrength(IShearCapacity ConnectionType)
 		{
@@ -458,79 +453,77 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 			if (NailTensileCapacity == 0) WithdrawalCapacity.Add(ComputeNailSteelTensileStrength());
 			else WithdrawalCapacity.Add(NailTensileCapacity);
 
-
-
-
+			bool isThreaded = (NailType == NailTypes.AnnularRing || NailType == NailTypes.Twisted);
 			double faxRk2 = FHeadK * Math.Pow(DiamHead, 2);
-
-			double tPen;
-
-
+			double tPen = 0;
+			double tHead = 0;
+			bool hasTimberHeadSide = true;
 
 			if (ConnectionType is TimberTimberSingleShear)
 			{
 				TimberTimberSingleShear connection = ConnectionType as TimberTimberSingleShear;
-				if (connection.T2 > ThreadLength) tPen = ThreadLength;
-				else tPen = connection.T2;
-
-				if (tPen < 6 * Diameter) throw new Exception("The penetration length should be at least 6d");
-
-				if (tPen < 8 * Diameter) WithdrawalCapacity.Add(0);
-				else if (tPen >= 8 * Diameter && tPen < 12 * Diameter)
-				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen * (tPen / (2 * Diameter) - 3));
-					WithdrawalCapacity.Add(faxRk2);
-				}
-				else
-				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen);
-					WithdrawalCapacity.Add(faxRk2);
-				}
-
+				tHead = Math.Min(connection.T1, Length);
+				double maxPointPen = Math.Min(connection.T2, Math.Max(0.0, Length - connection.T1));
+				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
 			}
-
 			else if (ConnectionType is TimberTimberDoubleShear)
 			{
 				TimberTimberDoubleShear connection = ConnectionType as TimberTimberDoubleShear;
-				if (connection.T1 > ThreadLength) tPen = ThreadLength;
-				else tPen = connection.T1;
-				if (tPen < 6 * Diameter) throw new Exception("The penetration length should be at least 6d");
-
-				if (tPen < 8 * Diameter) WithdrawalCapacity.Add(0);
-				else if (tPen >= 8 * Diameter && tPen < 12 * Diameter)
-				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen * (tPen / (2 * Diameter) - 3));
-					WithdrawalCapacity.Add(faxRk2);
-				}
-				else
-				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen);
-					WithdrawalCapacity.Add(faxRk2);
-				}
-
+				tHead = Math.Min(connection.T1, Length);
+				double maxPointPen = Math.Min(connection.T1, Math.Max(0.0, Length - connection.T1 - connection.T2));
+				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
 			}
-		
-
 			else if (ConnectionType is SingleOuterSteelPlate)
 			{
 				SingleOuterSteelPlate connection = ConnectionType as SingleOuterSteelPlate;
-				if (connection.TimberThickness > ThreadLength) tPen = ThreadLength;
-				else tPen = connection.TimberThickness;
+				hasTimberHeadSide = false; // Steel plate retains the nail head
+				double maxPointPen = Math.Min(connection.TimberThickness, Math.Max(0.0, Length - connection.SteelPlateThickness));
+				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+			}
+			else if (ConnectionType is SingleInnerSteelPlate)
+			{
+				SingleInnerSteelPlate connection = ConnectionType as SingleInnerSteelPlate;
+				tHead = Math.Min(connection.TimberThickness, Length);
+				double maxPointPen = Math.Min(connection.TimberThickness, Math.Max(0.0, Length - connection.TimberThickness - connection.SteelPlateThickness));
+				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+			}
+			else if (ConnectionType is DoubleOuterSteelPlate)
+			{
+				// Outer steel plates on both sides; no pointside timber withdrawal resistance
+				FaxRk = 0;
+				return;
+			}
+			else throw new Exception("Nail withdrawal capacity not yet implemented for this connection type");
 
-				if (tPen < 6 * Diameter) throw new Exception("The penetration length should be at least 6d");
+			if (tPen < 6 * Diameter) throw new Exception("The penetration length should be at least 6d");
 
-				if (tPen < 8 * Diameter) WithdrawalCapacity.Add(0);
-				else if (tPen >= 8 * Diameter && tPen < 12 * Diameter)
+			if (isThreaded)
+			{
+				// EN 1995-1-1 §8.3.2(4) Eq (8.23) & §8.3.2(7): threaded nails min 6d; reduced by (tPen/(2d) - 3) for 6d <= tPen < 8d
+				double reduction = (tPen < 8 * Diameter) ? (tPen / (2.0 * Diameter) - 3.0) : 1.0;
+				WithdrawalCapacity.Add(Fax * Diameter * tPen * reduction);
+				if (hasTimberHeadSide)
 				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen * (tPen / (2 * Diameter) - 3));
+					WithdrawalCapacity.Add(faxRk2);
+				}
+			}
+			else
+			{
+				// EN 1995-1-1 §8.3.2(4) Eq (8.24) & §8.3.2(7): smooth nails min 8d; reduced by (tPen/(4d) - 2) for 8d <= tPen < 12d
+				if (tPen < 8 * Diameter)
+				{
+					WithdrawalCapacity.Add(0);
 				}
 				else
 				{
-					WithdrawalCapacity.Add(Fax * Diameter * tPen);
+					double reduction = (tPen < 12 * Diameter) ? (tPen / (4.0 * Diameter) - 2.0) : 1.0;
+					WithdrawalCapacity.Add(Fax * Diameter * tPen * reduction);
+					if (hasTimberHeadSide)
+					{
+						WithdrawalCapacity.Add(Fax * Diameter * tHead + faxRk2);
+					}
 				}
 			}
-
-			else throw new Exception("Bolt Withdrawal capacity not yet implemented");
 
 			FaxRk = WithdrawalCapacity.Min();
 
@@ -607,7 +600,7 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 
 					density = Math.Max(density1, density2);
 				}
-				else if (connection is SingleOuterSteelPlate)
+				else if (connection is ISteelTimberShear)
 				{
 					var CastConnection = connection as ISteelTimberShear;
 					if (CastConnection.Timber.Type == TimberType.OSB) throw new Exception("Spacing for steel to OSB needs to be discussed - NOT IMPLEMENTED YET");
@@ -629,15 +622,11 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 
 
 
-			if (connection is SingleOuterSteelPlate)
+			if (connection is ISteelTimberShear)
 			{
-				//According to EN 1995-1-1 §8.3.1.4 (1), spacing multiplied by 0.7
+				//According to EN 1995-1-1 §8.3.1.4 (1), minimum edge and end distances in Table 8.2 apply; minimum nail spacings (a1, a2) are multiplied by 0.7
 				a1min *= 0.7;
 				a2min *= 0.7;
-				a3tmin *= 0.7;
-				a3cmin *= 0.7;
-				a4tmin *= 0.7;
-				a4cmin *= 0.7;
 			}
 
 
@@ -660,10 +649,6 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 					}
 				}
 			}
-
-
-
-
 		}
 
 		public double ComputeSlipModulus(double timberDensity)
@@ -685,44 +670,5 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 			AnnularRing,
 			Twisted,
 		}
-
-
-
-
-
-		///
-		///
-		///Brand
-		///Name
-		///Type
-		///OuterDiam
-		///ShankDiam
-		///Fuk
-		///Myrk
-		///HeadDiam
-		///Table fHead
-		///TimberType -> Fhead  / min thick max thick / min Rhok, max RhoK
-		///Table Fax
-		///length
-		///length thread
-		///ETA
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-		///
-
-
-
-
-
 	}
 }

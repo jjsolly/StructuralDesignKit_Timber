@@ -1,16 +1,16 @@
-﻿using StructuralDesignKitLibrary.Connections.Interface;
-using StructuralDesignKitLibrary.Connections.SteelTimberShear;
-using StructuralDesignKitLibrary.Connections.TimberTimberShear;
-using StructuralDesignKitLibrary.EC5;
-using StructuralDesignKitLibrary.EC5.Connections.Interface;
-using StructuralDesignKitLibrary.Materials;
-using StructuralDesignKitLibrary.Utilities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using StructuralDesignKitLibrary.Connections.Interface;
+using StructuralDesignKitLibrary.Connections.SteelTimberShear;
+using StructuralDesignKitLibrary.Connections.TimberTimberShear;
+using StructuralDesignKitLibrary.EC5;
+using StructuralDesignKitLibrary.EC5.Connections.Interface;
+using StructuralDesignKitLibrary.Materials;
+using StructuralDesignKitLibrary.Utilities;
 using static StructuralDesignKitLibrary.EC5.EC5_Utilities;
 
 namespace StructuralDesignKitLibrary.Connections.Fasteners
@@ -38,12 +38,10 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		public double K90 { get; set; }
 
 		#endregion
-
-
 		#region constructor
 		public FastenerBolt(double diameter, double fuk)
 		{
-			Type = EC5_Utilities.FastenerType.Dowel;
+			Type = EC5_Utilities.FastenerType.Bolt;
 			if (diameter <= 30 && diameter >= 6) Diameter = diameter;
 			else throw new Exception("According to EN 1995-1-1 §8.5(2), the bolt diameter should be between 6mm and 30mm");
 			Fuk = fuk;
@@ -63,10 +61,11 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		[Description("Define the minimum spacing to alongside the grain in mm")]
 		private double DefineA1Min(double? angle)
 		{
-            if (angle == null) return 5 * Diameter;
+			if (angle == null) return 5 * Diameter;
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
-            return (4 + Math.Abs(Math.Cos(AngleRad))) * Diameter;
+			double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+			double AngleRad = angleQ1 * Math.PI / 180.0;
+			return (4 + Math.Abs(Math.Cos(AngleRad))) * Diameter;
 		}
 
 		/// <summary>
@@ -100,16 +99,18 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		[Description("Define the Minimum spacing to unloaded end in mm")]
 		private double DefineA3cMin(double? angle)
 		{
-            //double AngleRad = angle * Math.PI / 180;
-            //if (angle <= 150 && angle < 210) return 4 * Diameter;
-            //else return (1 + 6 * Math.Sin(AngleRad)) * Diameter;
+			//double AngleRad = angle * Math.PI / 180;
+			//if (angle <= 150 && angle < 210) return 4 * Diameter;
+			//else return (1 + 6 * Math.Sin(AngleRad)) * Diameter;
 
-            if (angle == null) return 7 * Diameter;
+			if (angle == null) return 7 * Diameter;
 
-            //fonction modified to represent angle in the first quadrant, going from 90° to 0° 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
-            if (angle < 60 ) return 4 * Diameter;
-			else return (1 + 6 * Math.Abs(Math.Sin(AngleRad))) * Diameter;
+			//function modified to represent angle in the first quadrant [0°, 90°] (Table 8.4: 150°..210° -> angleQ1 <= 30° -> 4d)
+			double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+			if (angleQ1 <= 30.0) return 4 * Diameter;
+
+			double AngleRad = angleQ1 * Math.PI / 180.0;
+			return (1 + 6 * Math.Sin(AngleRad)) * Diameter;
 		}
 
 		/// <summary>
@@ -120,8 +121,9 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		[Description("Define the Minimum spacing to loaded edge in mm")]
 		private double DefineA4tMin(double? angle)
 		{
-            if (angle == null) return 4 * Diameter;
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
+			if (angle == null) return 4 * Diameter;
+			double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+			double AngleRad = angleQ1 * Math.PI / 180.0;
 			return Math.Max((2 + 2 * Math.Sin(AngleRad)) * Diameter, 3 * Diameter);
 
 		}

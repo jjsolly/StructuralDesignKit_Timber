@@ -1,4 +1,4 @@
-﻿
+
 using StructuralDesignKitLibrary.CrossSections.Interfaces;
 using StructuralDesignKitLibrary.Materials;
 using System;
@@ -271,6 +271,32 @@ namespace StructuralDesignKitLibrary.CrossSections
 
         public List<List<double>> ComputeStaticMomentPerLamella()
         {
+            if (LamellaOrientations[0] != 0)
+            {
+                throw new ArgumentException("CrossSectionCLT expects the first layer to be oriented at 0° (use CLT_Layup to strip outer 90° layers).");
+            }
+
+            if (LamellaOrientations.Count > 1 && LamellaOrientations[1] == 0 && !MaterialConsistenty())
+            {
+                throw new NotImplementedException("Mixed-grade CLT with adjacent outer 0° layers is not yet supported in ComputeStaticMomentPerLamella.");
+            }
+
+            double zLayerTop = 0.0;
+            for (int k = 0; k < LamellaOrientations.Count; k++)
+            {
+                double tLayer = LamellaThicknesses[k];
+                double zLayerMid = zLayerTop + 0.5 * tLayer;
+                double zLayerBot = zLayerTop + tLayer;
+                if (LamellaOrientations[k] == 0 &&
+                    zLayerTop < this.CenterOfGravity &&
+                    this.CenterOfGravity < zLayerBot &&
+                    Math.Abs(this.CenterOfGravity - zLayerMid) > 1e-6)
+                {
+                    throw new NotImplementedException("Asymmetric CLT layups where the center of gravity falls off-center inside a 0° layer (4th static moment point) are not yet implemented.");
+                }
+                zLayerTop = zLayerBot;
+            }
+
             //Ai - Area above the line where the static moment is defined
             //Y1 - Distance between the top of the CLT CS and the center of gravity of the section considered
             //Y = distance between the global center of gravity and the CoG of the section considered
@@ -621,17 +647,23 @@ namespace StructuralDesignKitLibrary.CrossSections
             {
                 if (LamellaOrientations[i] == 0)
                 {
-                    for (int j = 0; j < 3; j++)
+                    for (int j = 0; j < S0Net[i].Count; j++)
                     {
-
-                        V.Add(LamellaMaterials[i].Fvk * MomentOfInertia / S0Net[i][j]);
-
+                        double sAbs = Math.Abs(S0Net[i][j]);
+                        if (sAbs > 1e-9)
+                        {
+                            V.Add(LamellaMaterials[i].Fvk * MomentOfInertia / sAbs);
+                        }
                     }
                 }
 
                 else
                 {
-                    V.Add(LamellaMaterials[i].Frk * MomentOfInertia / S0Net[i][0]);
+                    double sAbs = Math.Abs(S0Net[i][0]);
+                    if (sAbs > 1e-9)
+                    {
+                        V.Add(LamellaMaterials[i].Frk * MomentOfInertia / sAbs);
+                    }
                 }
             }
 
@@ -655,9 +687,9 @@ namespace StructuralDesignKitLibrary.CrossSections
         {
 
             IMaterialCLT baseMaterial = LamellaMaterials[0];
-            foreach (IMaterialTimber mat in LamellaMaterials)
+            foreach (IMaterialCLT mat in LamellaMaterials)
             {
-                if (mat != baseMaterial)
+                if (mat.Grade != baseMaterial.Grade || Math.Abs(mat.E0mean - baseMaterial.E0mean) > 1e-6)
                 {
                     return false;
                 }

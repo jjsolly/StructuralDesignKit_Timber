@@ -1,12 +1,12 @@
-﻿// "This file is part of the 'StructuralDesignKit_Holz (SDK_H)' which is released under the MIT License 
+// "This file is part of the 'StructuralDesignKit_Holz (SDK_H)' which is released under the MIT License 
 // The project is supported and maintained by https://www.knippershelbig.com/ 
 // For more information regarding the porject: https://github.com/knippershelbig/StructuralDesignKit_Holz 
 // For the full license details: https://github.com/knippershelbig/StructuralDesignKit_Holz/blob/master/LICENSE"
 
-using StructuralDesignKitLibrary.CrossSections.Interfaces;
-using StructuralDesignKitLibrary.Materials;
 using System;
 using System.ComponentModel;
+using StructuralDesignKitLibrary.CrossSections.Interfaces;
+using StructuralDesignKitLibrary.Materials;
 
 namespace StructuralDesignKitLibrary.CrossSections
 {
@@ -77,9 +77,10 @@ namespace StructuralDesignKitLibrary.CrossSections
             H = h;
             if (material is MaterialTimberBaubuche)
             {
-                MaterialTimberBaubuche baubuche = (MaterialTimberBaubuche)material;
-                baubuche.UpdateBaubucheProperties(b, h);
-                Material = baubuche;
+                MaterialTimberBaubuche sourceBaubuche = (MaterialTimberBaubuche)material;
+                MaterialTimberBaubuche baubucheCopy = new MaterialTimberBaubuche(sourceBaubuche.Grade); //prevents accidental changes
+                baubucheCopy.UpdateBaubucheProperties(b, h);
+                Material = baubucheCopy;
             }
             else Material = material;
             this.ComputeCrossSectionProperties();
@@ -109,12 +110,14 @@ namespace StructuralDesignKitLibrary.CrossSections
             SectionModulus_Y = B * Math.Pow(H, 2) / 6;
             SectionModulus_Z = H * Math.Pow(B, 2) / 6;
 
-            //Torsion
-            double c1 = (1.0 / 3.0) * (1 - (0.63 / (H / (double)B)) + (0.052 / Math.Pow((H / (double)B), 5)));
-            TorsionalInertia = c1 * H * Math.Pow(B, 3);
+            //Torsion (Saint-Venant rectangular approximation requires hMax >= bMin)
+            double hMax = Math.Max(H, B);
+            double bMin = Math.Min(H, B);
+            double c1 = (1.0 / 3.0) * (1 - (0.63 / (hMax / bMin)) + (0.052 / Math.Pow((hMax / bMin), 5)));
+            TorsionalInertia = c1 * hMax * Math.Pow(bMin, 3);
 
-            double c2 = 1 - (0.65 / (1 + Math.Pow((H / (double)B), 3)));
-            TorsionalModulus = (c1 / c2) * H * Math.Pow(B, 2);
+            double c2 = 1 - (0.65 / (1 + Math.Pow((hMax / bMin), 3)));
+            TorsionalModulus = (c1 / c2) * hMax * Math.Pow(bMin, 2);
             EIy = Material.E * MomentOfInertia_Y;
 
         }
