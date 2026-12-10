@@ -1,4 +1,4 @@
-﻿using StructuralDesignKitLibrary.Connections.Interface;
+using StructuralDesignKitLibrary.Connections.Interface;
 using StructuralDesignKitLibrary.EC5;
 using StructuralDesignKitLibrary.EC5.Connections.Interface;
 using StructuralDesignKitLibrary.Materials;
@@ -66,7 +66,8 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		{
 			if (angle == null) return 5 * Diameter;
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
+            double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+            double AngleRad = angleQ1 * Math.PI / 180.0;
             return (3 + 2 * Math.Abs(Math.Cos(AngleRad))) * Diameter;
 				
 		}
@@ -106,18 +107,21 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 			//if (angle <= 150 && angle < 210) return Math.Max(3.5 * Diameter, 40);
 			//else return a3tmin;
 
-			//fonction modified to represent angle in the first quadrant, going from 90° to 0° 
+			//fonction modified to represent angle in the first quadrant [0°, 90°] (Table 8.5: 150°..210° -> angleQ1 <= 30° -> max(3.5d, 40mm))
+			double a3t = DefineA3tMin(angle);
 
 			if (angle == null)
 			{
 				double maxValue = Math.Max(3.5 * Diameter, 40); //check the max for middle angle range. 
-				maxValue = Math.Max(maxValue, a3tmin); //then compare to max for outer angle range.
+				maxValue = Math.Max(maxValue, a3t); //then compare to max for outer angle range.
 				return maxValue; //if no angle is provided, return the maximum value for any angle.
 			}
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
-            if (angle < 60) return Math.Max(3.5 * Diameter, 40);
-            else return a3tmin * Math.Sin(AngleRad);
+            double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+            if (angleQ1 <= 30.0) return Math.Max(3.5 * Diameter, 40);
+
+            double AngleRad = angleQ1 * Math.PI / 180.0;
+            return a3t * Math.Sin(AngleRad);
 		}
 
 		/// <summary>
@@ -130,7 +134,8 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 		{
 			if (angle == null) return 4 * Diameter;
 
-            double AngleRad = Convert.ToDouble(angle) * Math.PI / 180;
+            double angleQ1 = SDKUtilities.NormalizeAngleToFirstQuadrant(Convert.ToDouble(angle));
+            double AngleRad = angleQ1 * Math.PI / 180.0;
             return Math.Max((2 + 2 * Math.Sin(AngleRad)) * Diameter, 3 * Diameter);
 		}
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -25,19 +25,50 @@ namespace StructuralDesignKitLibrary.Materials
 
         public TimberType Type { get { return type; } }
 
-        public double Fmyk { get; set; }
+        private double _fmyk;
+        private double _baseFmyk;
+        private double _fmzk;
+        private double _baseFmzk;
+        private double _ft0k;
+        private double _baseFt0k;
+        private double _fc0k;
+        private double _baseFc0k;
+        private double _fvk;
+        private double _baseFvk;
 
-        public double Fmzk { get; set; }
+        public double Fmyk
+        {
+            get { return _fmyk; }
+            set { _fmyk = value; _baseFmyk = value; }
+        }
 
-        public double Ft0k { get; set; }
+        public double Fmzk
+        {
+            get { return _fmzk; }
+            set { _fmzk = value; _baseFmzk = value; }
+        }
+
+        public double Ft0k
+        {
+            get { return _ft0k; }
+            set { _ft0k = value; _baseFt0k = value; }
+        }
 
         public double Ft90k { get; set; }
 
-        public double Fc0k { get; set; }
+        public double Fc0k
+        {
+            get { return _fc0k; }
+            set { _fc0k = value; _baseFc0k = value; }
+        }
 
         public double Fc90k { get; set; }
 
-        public double Fvk { get; set; }
+        public double Fvk
+        {
+            get { return _fvk; }
+            set { _fvk = value; _baseFvk = value; }
+        }
 
         public double Frk { get; set; }
 
@@ -83,6 +114,14 @@ namespace StructuralDesignKitLibrary.Materials
         public MaterialTimberBaubuche(Grades name)
         {
             DefineProperties(name);
+        }
+
+        /// <summary>
+        /// Creates an independent shallow copy preserving any caller-modified non-size properties (e.g. E, Density, B0, Bn).
+        /// </summary>
+        public MaterialTimberBaubuche Clone()
+        {
+            return (MaterialTimberBaubuche)this.MemberwiseClone();
         }
 
         private void DefineProperties(Grades name)
@@ -274,23 +313,31 @@ namespace StructuralDesignKitLibrary.Materials
         [Description("Update the material properties based on the size modification factor")]
         public void UpdateBaubucheProperties(int b, int h)
         {
+            // Scale from caller-preserved unscaled baselines (_base*) without mutating _base*,
+            // keeping repeated calls (e.g. Clone() / fire ComputeReducedCrossSection) idempotent
+            double fmykCap = (_baseFmyk == MaterialTimberBaubuche.fmyk[Grade]) ? 91.7 : _baseFmyk * (91.7 / MaterialTimberBaubuche.fmyk[Grade]);
+            double ft0kCap = (_baseFt0k == MaterialTimberBaubuche.ft0k[Grade]) ? 73.0 : _baseFt0k * (73.0 / MaterialTimberBaubuche.ft0k[Grade]);
+            double fvkCap = (_baseFvk == MaterialTimberBaubuche.fvk[Grade]) ? 5.8 : _baseFvk * (5.8 / MaterialTimberBaubuche.fvk[Grade]);
+
             //Update bending strength flatwise (Y axis):
-            Fmyk = Math.Min(Fmyk*Math.Pow((600 / (double)h), 0.1),91.7);
+            _fmyk = Math.Min(_baseFmyk * Math.Pow((600 / (double)h), 0.1), fmykCap); //equation d) from page 11 of the guide. Limit of 91.7 from page 11 table allowable range 
 
             //Update bending strength edgewise (Z axis) according to design guide P.11:
-            if (b > 300)Fmzk *= Math.Pow(300 / (double)h, 0.12);
+            _fmzk = _baseFmzk;
+            if (b > 300) _fmzk *= Math.Pow(300 / (double)b, 0.12);
             if (b > 1200) throw new Exception("Baubuche Block gluing is limited to 1200mm according to ETA-14/0354");
 
             //Update tension strength:
-            Ft0k= Math.Min(Ft0k*Math.Pow(600 / Math.Max((double)h, (double)b), 0.1),73);
+            _ft0k = Math.Min(_baseFt0k * Math.Pow(600 / Math.Max((double)h, (double)b), 0.1), ft0kCap);
 
             //Update compression parallel to the grain strength:
+            _fc0k = _baseFc0k;
             var kc = Math.Min(1.18, 0.0009 * (double)h + 0.892);
-            if (h > 120) Fc0k *= kc;
+            if (h > 120) _fc0k *= kc;
 
             //Update shear strength:
             var kvh = Math.Pow(600 / (double)h, 0.13);
-            Fvk = Math.Min(Fvk*kvh,5.8);
+            _fvk = Math.Min(_baseFvk * kvh, fvkCap);
         }
     }
 }

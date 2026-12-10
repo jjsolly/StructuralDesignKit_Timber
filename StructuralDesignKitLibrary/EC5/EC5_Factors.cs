@@ -293,6 +293,24 @@ namespace StructuralDesignKitLibrary.EC5
 			return kh;
 		}
 
+		public static double Kh_Bending(IMaterialTimber timber, double h)
+		{
+			if ((timber.Type == TimberType.Softwood || timber.Type == TimberType.Hardwood) && timber.RhoK > 700)
+			{
+				return 1.0; // EN 1995-1-1 §3.2(3): kh only applies to solid timber with characteristic density <= 700 kg/m³
+			}
+			return Kh_Bending(timber.Type, h);
+		}
+
+		public static double Kh_Tension(IMaterialTimber timber, double b, double h)
+		{
+			if ((timber.Type == TimberType.Softwood || timber.Type == TimberType.Hardwood) && timber.RhoK > 700)
+			{
+				return 1.0; // EN 1995-1-1 §3.2(3)
+			}
+			return Kh_Tension(timber.Type, b, h);
+		}
+
 		#endregion
 
 
@@ -414,9 +432,12 @@ namespace StructuralDesignKitLibrary.EC5
 			if (crossSection is CrossSectionRectangular)
 			{
 				CrossSectionRectangular rectCS = (CrossSectionRectangular)crossSection;
+				double hMax = Math.Max(rectCS.H, rectCS.B);
+				double bMin = Math.Min(rectCS.H, rectCS.B);
 
-				//according to Baubuche design guide §4.1.8 Torsion and Eq (6.15) //Corrigendum August 2012 + Ammendment from 2014
-				Kshape = Math.Min(1 + 0.05 * rectCS.H / rectCS.B, 1.3);
+				//according to Baubuche design guide §4.1.8 Torsion and Eq (6.15) //Corrigendum August 2012 + Ammendment from 2014 (h = larger dimension, b = smaller dimension)
+				// EN 1995-1-1:2004+A2:2014 §6.1.8 Eq (6.15): h is the larger cross-sectional dimension, b is the smaller cross-sectional dimension
+				Kshape = Math.Min(1 + 0.05 * hMax / bMin, 1.3);
 
 			}
 			else throw new Exception("Currently only Rectangular Cross sections are covered for torsion check");
@@ -549,43 +570,71 @@ namespace StructuralDesignKitLibrary.EC5
 		/// <param name="material">Material object</param>
 		/// <param name="crossSection">Cross section object</param>
 		/// <param name="Leff">Lateral buckling effective length in m</param>
+		/// <param name="FireCheck">True for fire design check</param>
 		/// <returns>return the Kcrit factor</returns>
 		/// <exception cref="Exception"></exception>
 		public static double Kcrit(IMaterial material, CrossSectionRectangular crossSection, double Leff, bool FireCheck)
 		{
+			return Kcrit(material, crossSection, Leff, FireCheck, LoadHeightPosition.CompressionEdge);
+		}
 
-			
+		/// <summary>
+		/// factor which takes into account the reduced bending strength due to lateral buckling according to EN 1995-1 Eq(6.34)
+		/// </summary>
+		/// <param name="material">Material object</param>
+		/// <param name="crossSection">Cross section object</param>
+		/// <param name="Leff">Lateral buckling effective length in m</param>
+		/// <param name="FireCheck">True for fire design check</param>
+		/// <param name="loadPosition">Vertical load application height relative to centroid (EN 1995-1-1 §6.3.3(3) Table 6.1)</param>
+		/// <param name="khy">Optional bending size factor kh on fm,y,k per EN 1995-1-1 §3.2(3)/§3.3(3)/§3.4(3); if null, computed from material and crossSection.H</param>
+		/// <returns>return the Kcrit factor</returns>
+		/// <exception cref="Exception"></exception>
+		public static double Kcrit(IMaterial material, CrossSectionRectangular crossSection, double Leff, bool FireCheck, LoadHeightPosition loadPosition, double? khy = null)
+		{
 			Leff *= 1000;
-			Leff += crossSection.H;
 
-			//By default and for safety the length is increased by 2x beam height to consider that the load can be applied at the top of the beam
-			//Conservative - Need to introduce a new parameter
+			//By default and for safety the length is increased by 2x beam height to consider that the load can be applied at the top of the beam (EN 1995-1-1 §6.3.3(3) Table 6.1)
+			switch (loadPosition)
+			{
+				case LoadHeightPosition.CompressionEdge:
+					Leff += 2.0 * crossSection.H;
+					break;
+				case LoadHeightPosition.TensionEdge:
+					Leff = Math.Max(Leff - 0.5 * crossSection.H, 1.0);
+					break;
+				case LoadHeightPosition.Centroid:
+				default:
+					break;
+			}
 
 			if (!(material is IMaterialTimber)) throw new Exception("Kcrit can only be calculated fot timber material");
 			var timber = (IMaterialTimber)material;
 
 			double kcrit = 1;
-			//Fire factors
+			//Fire factors (EN 1995-1-2 §2.3 Eq. 2.2 & 2.3: both 20% fractile strength and 20% fractile stiffness properties multiply 5% values by kfi)
 			double kfi = 1;
 			if (FireCheck)
 			{
 				kfi = EC5_Factors.Kfi((IMaterialTimber)material);
 			}
 
-
+			double khy_eff = khy ?? EC5_Factors.Kh_Bending(timber, crossSection.H);
+			double E0_05_eff = timber.E0_005 * kfi;
+			double G0_05_eff = timber.G0_005 * kfi;
+			double fmyk_eff = timber.Fmyk * khy_eff * kfi;
 
 			double SigmaCrit = 0;
 
 			//According to DIN EN 1995-1 NA §6.3.3(2), for Glulam, characteristic elastic properties can be increased by a factor 1.4
-			if (timber.Type == TimberType.Glulam && EC5_Settings.ActiveNationalAnnex == NationalAnnex.Germany_DIN) SigmaCrit = Math.PI * Math.Sqrt(1.4 * kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			if (timber.Type == TimberType.Glulam && EC5_Settings.ActiveNationalAnnex == NationalAnnex.Germany_DIN) SigmaCrit = Math.PI * Math.Sqrt(1.4 * E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
 			//According to Pollmeier Design Guide 2019 P.18: "For beams made of BauBuche GL75 the product of the 5% ­quantile of the stifness variables
-			//E0,05 · G0,05 may be multiplied by the factor 1.2.
-			else if (timber.Type == TimberType.Baubuche) SigmaCrit = Math.PI * Math.Sqrt(1.2 * kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			//E0,05 · G0,05 may be multiplied by the factor 1.2.
+			else if (timber.Type == TimberType.Baubuche) SigmaCrit = Math.PI * Math.Sqrt(1.2 * E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
-			else SigmaCrit = Math.PI * Math.Sqrt(kfi * timber.E0_005 * crossSection.MomentOfInertia_Z * timber.G0_005 * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
+			else SigmaCrit = Math.PI * Math.Sqrt(E0_05_eff * crossSection.MomentOfInertia_Z * G0_05_eff * crossSection.TorsionalInertia) / (Leff * crossSection.SectionModulus_Y);
 
-			double lambdaRel_m = Math.Sqrt(timber.Fmyk / SigmaCrit);
+			double lambdaRel_m = Math.Sqrt(fmyk_eff / SigmaCrit);
 
 
 			if (lambdaRel_m <= 0.75) kcrit = 1;
@@ -600,17 +649,37 @@ namespace StructuralDesignKitLibrary.EC5
 
 		#region Kc90
 		/// <summary>
-		/// kc,90 takes into consideration the type of effect, the splitting risk and the extent of the deformation
+		/// kc,90 takes into consideration the type of effect, the splitting risk and the extent of the deformation (EN 1995-1-1:2004+A2:2014 §6.1.5)
 		/// </summary>
 		/// <param name="material">Material object</param>
-		/// <param name="supportType">0 for continuous support; 1 for ponctual contact according to EN 1995-1 §6.1.5</param>
+		/// <param name="supportType">0 for continuous support; 1 for discrete contact according to EN 1995-1 §6.1.5</param>
 		/// <returns></returns>
-		/// <exception cref="Exception"></exception>
 		[Description("kc,90 takes into consideration the type of effect, the splitting risk and the extent of the deformation")]
 		public static double Kc90(IMaterial material, int supportType)
 		{
+			return Kc90(material, supportType, 0, double.PositiveInfinity, 0);
+		}
+
+		/// <summary>
+		/// kc,90 takes into consideration the type of effect, the splitting risk and the extent of the deformation (EN 1995-1-1:2004+A2:2014 §6.1.5)
+		/// </summary>
+		/// <param name="material">Material object</param>
+		/// <param name="supportType">0 for continuous support; 1 for discrete contact according to EN 1995-1 §6.1.5</param>
+		/// <param name="l">Contact length parallel to grain [mm] (if > 400mm on discrete glulam support, kc,90 = 1.0 per §6.1.5(4))</param>
+		/// <param name="l1">Clear distance between adjacent contact areas / loads [mm] (requires l1 >= 2h when h > 0)</param>
+		/// <param name="h">Member depth [mm] (used to check l1 >= 2h)</param>
+		/// <returns></returns>
+		[Description("kc,90 takes into consideration the type of effect, the splitting risk and the extent of the deformation")]
+		public static double Kc90(IMaterial material, int supportType, double l, double l1 = double.PositiveInfinity, double h = 0)
+		{
 			double kc90 = 1;
 			var timber = CheckMaterialTimber(material);
+
+			if (h > 0 && l1 < 2.0 * h)
+			{
+				return 1.0;
+			}
+
 			switch (timber.Type)
 			{
 				case TimberType.Softwood:
@@ -624,7 +693,7 @@ namespace StructuralDesignKitLibrary.EC5
 
 				case TimberType.Glulam:
 					if (supportType == 0) kc90 = 1.5;
-					else kc90 = 1.75;
+					else kc90 = (l > 400) ? 1.0 : 1.75; // EN 1995-1-1:2004+A2:2014 §6.1.5(4): l <= 400 mm required for 1.75
 					break;
 
 				case TimberType.LVL:
@@ -741,9 +810,9 @@ namespace StructuralDesignKitLibrary.EC5
 		{
 			var timber = CheckMaterialTimber(material);
 			double kvol = 1;
-			if (timber.Type != TimberType.Hardwood || timber.Type != TimberType.Softwood)
+			if (timber.Type != TimberType.Hardwood && timber.Type != TimberType.Softwood)
 			{
-				kvol = Math.Pow(0.01 / Vstressed, 0.2);
+				kvol = Math.Min(1.0, Math.Pow(0.01 / Vstressed, 0.2));
 			}
 			if (Vstressed > (2.0 / 3.0) * Vtot) throw new Exception("Stressed volumes should not exceed 2/3 of total volume according to EN 1995-1 §6.4.3 (6)");
 			return kvol;
