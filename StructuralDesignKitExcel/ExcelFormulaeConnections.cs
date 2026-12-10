@@ -1,4 +1,4 @@
-﻿using ExcelDna.Integration;
+using ExcelDna.Integration;
 using ExcelDna.Registration;
 using Microsoft.Office.Interop.Excel;
 using StructuralDesignKitLibrary.Connections.Fasteners;
@@ -44,7 +44,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Optional panel thickness [mm] (required for OSB)")] double thickness = 0)
         {
             IFastener fastener = ExcelHelpers.GetFastenerFromTag(fastenerTag);
-            IMaterialTimber timberMaterial = ExcelHelpers.GetTimberMaterialFromTag(timber);
+            IMaterialTimber timberMaterial = ExcelHelpers.GetTimberMaterialFromTag(timber, thickness);
             fastener.ComputeEmbedmentStrength(timberMaterial, angle, thickness);
             return fastener.Fhk;
         }
@@ -206,7 +206,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Boolean value which defines if the rope effect should be considered")] bool ropeEffect)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             return new SingleInnerSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect).Capacity;
         }
 
@@ -225,7 +225,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Failure mode to consider")] string failureMode)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             var connection = new SingleInnerSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect);
 
             if (connection.FailureModes.Contains(failureMode)) return connection.Capacities[connection.FailureModes.IndexOf(failureMode)];
@@ -246,7 +246,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Boolean value which defines if the rope effect should be considered")] bool ropeEffect)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             return new SingleOuterSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect).Capacity;
         }
 
@@ -264,7 +264,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Failure mode to consider")] string failureMode)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             var connection = new SingleOuterSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect);
 
             if (connection.FailureModes.Contains(failureMode)) return connection.Capacities[connection.FailureModes.IndexOf(failureMode)];
@@ -286,7 +286,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Boolean value which defines if the rope effect should be considered")] bool ropeEffect)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             return new DoubleOuterSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect).Capacity;
         }
 
@@ -304,7 +304,7 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Failure mode to consider")] string failureMode)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var timber = ExcelHelpers.GetTimberMaterialFromTag(material);
+            var timber = ExcelHelpers.GetTimberMaterialFromTag(material, timberThickness);
             var connection = new DoubleOuterSteelPlate(fastener, steelPlateThickness, angle, timber, timberThickness, ropeEffect);
 
             if (connection.FailureModes.Contains(failureMode)) return connection.Capacities[connection.FailureModes.IndexOf(failureMode)];
@@ -333,8 +333,8 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Boolean value which defines if the rope effect should be considered")] bool ropeEffect)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1);
-            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2);
+            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1, ThicknessTimber1);
+            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2, ThicknessTimber2);
 
             return new TimberTimberSingleShear(fastener, Timber1, ThicknessTimber1, angle1, Timber2, ThicknessTimber2, angle2, ropeEffect).Capacity;
         }
@@ -355,8 +355,8 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Failure mode to consider")] string failureMode)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1);
-            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2);
+            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1, ThicknessTimber1);
+            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2, ThicknessTimber2);
 
             var connection = new TimberTimberSingleShear(fastener, Timber1, ThicknessTimber1, angle1, Timber2, ThicknessTimber2, angle2, ropeEffect);
 
@@ -381,8 +381,8 @@ namespace StructuralDesignKitExcel
          [ExcelArgument(Description = "Boolean value which defines if the rope effect should be considered")] bool ropeEffect)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1);
-            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2);
+            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1, ThicknessTimber1);
+            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2, ThicknessTimber2);
 
             return new TimberTimberDoubleShear(fastener, Timber1, ThicknessTimber1, angle1, Timber2, ThicknessTimber2, angle2, ropeEffect).Capacity;
         }
@@ -403,8 +403,8 @@ namespace StructuralDesignKitExcel
             [ExcelArgument(Description = "Failure mode to consider")] string failureMode)
         {
             var fastener = ExcelHelpers.GetFastenerFromTag(FastenerTag);
-            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1);
-            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2);
+            var Timber1 = ExcelHelpers.GetTimberMaterialFromTag(timber1, ThicknessTimber1);
+            var Timber2 = ExcelHelpers.GetTimberMaterialFromTag(timber2, ThicknessTimber2);
 
             var connection = new TimberTimberDoubleShear(fastener, Timber1, ThicknessTimber1, angle1, Timber2, ThicknessTimber2, angle2, ropeEffect);
 

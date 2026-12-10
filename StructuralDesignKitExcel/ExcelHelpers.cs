@@ -1,4 +1,4 @@
-﻿using Dlubal.WS.Rfem6.Model;
+using Dlubal.WS.Rfem6.Model;
 using Microsoft.Office.Interop.Excel;
 using StructuralDesignKitLibrary.Connections.Interface;
 using StructuralDesignKitLibrary.CrossSections;
@@ -25,6 +25,11 @@ namespace StructuralDesignKitExcel
 		/// <returns></returns>
 		/// <exception cref="Exception"></exception>
 		public static IMaterialTimber GetTimberMaterialFromTag(string material)
+		{
+			return GetTimberMaterialFromTag(material, 0);
+		}
+
+		public static IMaterialTimber GetTimberMaterialFromTag(string material, double thickness)
 		{
 			string ExceptionMaterialUnknown = string.Format("The material {0} is not part of the database, please define a correct material name or create a new material using the SDK.Material.Create function", material);
 
@@ -66,6 +71,15 @@ namespace StructuralDesignKitExcel
 						else if (Enum.GetNames(typeof(MaterialTimberBaubuche.Grades)).Contains(material))
 						{
 							return new MaterialTimberBaubuche(material);
+						}
+						else throw new Exception(ExceptionMaterialUnknown);
+
+					//Lookup if material is a defined OSB panel (OSB3, OSB4)
+					case 'O':
+						if (Enum.GetNames(typeof(MaterialPanelOSB.Grades)).Contains(material))
+						{
+							if (thickness <= 0) throw new ArgumentException("OSB material requires a positive panel thickness [mm] (6 to 25mm).");
+							return new MaterialPanelOSB(material, thickness);
 						}
 						else throw new Exception(ExceptionMaterialUnknown);
 

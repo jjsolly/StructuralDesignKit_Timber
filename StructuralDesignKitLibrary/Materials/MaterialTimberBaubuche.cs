@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -83,6 +83,14 @@ namespace StructuralDesignKitLibrary.Materials
         public MaterialTimberBaubuche(Grades name)
         {
             DefineProperties(name);
+        }
+
+        /// <summary>
+        /// Creates an independent shallow copy preserving any caller-modified non-size properties (e.g. E, Density, B0, Bn).
+        /// </summary>
+        public MaterialTimberBaubuche Clone()
+        {
+            return (MaterialTimberBaubuche)this.MemberwiseClone();
         }
 
         private void DefineProperties(Grades name)

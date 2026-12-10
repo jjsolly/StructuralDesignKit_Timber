@@ -455,37 +455,38 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 
 			bool isThreaded = (NailType == NailTypes.AnnularRing || NailType == NailTypes.Twisted);
 			double faxRk2 = FHeadK * Math.Pow(DiamHead, 2);
-			double tPen = 0;
 			double tHead = 0;
 			bool hasTimberHeadSide = true;
+			double pointTimberStart = 0;
+			double pointTimberEnd = 0;
 
 			if (ConnectionType is TimberTimberSingleShear)
 			{
 				TimberTimberSingleShear connection = ConnectionType as TimberTimberSingleShear;
 				tHead = Math.Min(connection.T1, Length);
-				double maxPointPen = Math.Min(connection.T2, Math.Max(0.0, Length - connection.T1));
-				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+				pointTimberStart = connection.T1;
+				pointTimberEnd = connection.T1 + connection.T2;
 			}
 			else if (ConnectionType is TimberTimberDoubleShear)
 			{
 				TimberTimberDoubleShear connection = ConnectionType as TimberTimberDoubleShear;
 				tHead = Math.Min(connection.T1, Length);
-				double maxPointPen = Math.Min(connection.T1, Math.Max(0.0, Length - connection.T1 - connection.T2));
-				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+				pointTimberStart = connection.T1 + connection.T2;
+				pointTimberEnd = 2.0 * connection.T1 + connection.T2;
 			}
 			else if (ConnectionType is SingleOuterSteelPlate)
 			{
 				SingleOuterSteelPlate connection = ConnectionType as SingleOuterSteelPlate;
 				hasTimberHeadSide = false; // Steel plate retains the nail head
-				double maxPointPen = Math.Min(connection.TimberThickness, Math.Max(0.0, Length - connection.SteelPlateThickness));
-				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+				pointTimberStart = connection.SteelPlateThickness;
+				pointTimberEnd = connection.SteelPlateThickness + connection.TimberThickness;
 			}
 			else if (ConnectionType is SingleInnerSteelPlate)
 			{
 				SingleInnerSteelPlate connection = ConnectionType as SingleInnerSteelPlate;
 				tHead = Math.Min(connection.TimberThickness, Length);
-				double maxPointPen = Math.Min(connection.TimberThickness, Math.Max(0.0, Length - connection.TimberThickness - connection.SteelPlateThickness));
-				tPen = (isThreaded && ThreadLength > 0) ? Math.Min(maxPointPen, ThreadLength) : maxPointPen;
+				pointTimberStart = connection.TimberThickness + connection.SteelPlateThickness;
+				pointTimberEnd = 2.0 * connection.TimberThickness + connection.SteelPlateThickness;
 			}
 			else if (ConnectionType is DoubleOuterSteelPlate)
 			{
@@ -494,6 +495,13 @@ namespace StructuralDesignKitLibrary.Connections.Fasteners
 				return;
 			}
 			else throw new Exception("Nail withdrawal capacity not yet implemented for this connection type");
+
+			// Active withdrawal segment along the nail [activeStart, Length] measured from the head:
+			// for threaded nails with ThreadLength > 0, only the threaded portion [max(0, Length - ThreadLength), Length] resists axial withdrawal (§8.3.2(2))
+			double activeStart = (isThreaded && ThreadLength > 0) ? Math.Max(0.0, Length - ThreadLength) : 0.0;
+			double overlapStart = Math.Max(pointTimberStart, activeStart);
+			double overlapEnd = Math.Min(pointTimberEnd, (double)Length);
+			double tPen = Math.Max(0.0, overlapEnd - overlapStart);
 
 			if (tPen < 6 * Diameter) throw new Exception("The penetration length should be at least 6d");
 

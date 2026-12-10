@@ -197,5 +197,28 @@ namespace StructuraldesignKitTesting
             double bsThick = EC5_ConnectionCheck.BlockShearFailureCapacity(singleThick, 80, 400);
             Assert.Equal(0.5 * (bsThin + bsThick), bsMid, 4);
         }
+
+        [Fact]
+        public void PR8ReviewFixes_BaubucheCloneOverrides_ProtrudingNailOverlap_And_ExcelOsbFhk()
+        {
+            // 1. BauBuche Clone() preserves caller overrides on E / Density while keeping size factors independent
+            var customBb = new MaterialTimberBaubuche("GL75h_Cl1");
+            customBb.E = 14000;
+            customBb.Density = 900;
+            var csBb = new CrossSectionRectangular(120, 300, customBb);
+            Assert.Equal(14000, csBb.Material.E, 6);
+            Assert.Equal(900, csBb.Material.Density, 6);
+            Assert.Equal(14000 * csBb.MomentOfInertia_Y, csBb.EIy, 2);
+
+            // 2. Protruding partially threaded nail (120mm nail, 40mm tip thread -> [80, 120]mm) in 40mm + 4mm + 40mm ([44, 84]mm)
+            // Only 4mm of thread overlaps pointside timber (< 6d = 24mm), so ropeEffect=true must reject < 6d penetration
+            var c24 = new MaterialTimberSoftwood("C24");
+            var protrudingNail = new FastenerNail(FastenerNail.NailTypes.AnnularRing, 4.0, 120, 600, false, fax: 6.0, fHead: 15.0, threadLength: 40.0);
+            Assert.Throws<Exception>(() => new SingleInnerSteelPlate(protrudingNail, 4.0, 0, c24, 40.0, ropeEffect: true));
+
+            // 3. Excel Fhk UDF supports "OSB3" / "OSB4" tags when panel thickness is provided
+            double fhkOsbExcel = StructuralDesignKitExcel.ExcelFormulae.Fhk("Bolt_D12_Fu400", 0, "OSB3", 18.0);
+            Assert.Equal(50.0 * Math.Pow(12.0, -0.6) * Math.Pow(18.0, 0.2), fhkOsbExcel, 6);
+        }
     }
 }

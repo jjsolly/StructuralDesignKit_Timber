@@ -78,7 +78,7 @@ namespace StructuralDesignKitLibrary.CrossSections
             if (material is MaterialTimberBaubuche)
             {
                 MaterialTimberBaubuche sourceBaubuche = (MaterialTimberBaubuche)material;
-                MaterialTimberBaubuche baubucheCopy = new MaterialTimberBaubuche(sourceBaubuche.Grade); //prevents accidental changes
+                MaterialTimberBaubuche baubucheCopy = sourceBaubuche.Clone(); //prevents accidental changes while preserving non-size property overrides
                 baubucheCopy.UpdateBaubucheProperties(b, h);
                 Material = baubucheCopy;
             }
