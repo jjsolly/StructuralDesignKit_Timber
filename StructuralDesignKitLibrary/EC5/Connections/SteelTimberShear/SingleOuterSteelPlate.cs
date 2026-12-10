@@ -87,6 +87,28 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 		public void ComputeFailingModes()
 		{
 			Fastener.ComputeEmbedmentStrength(Timber, Angle, TimberThickness);
+
+			// Effective embedment thickness t1 according to EN 1995-1-1 §8.2.3(3) (smaller of member thickness or pointside penetration)
+			double effectiveTimberThickness = TimberThickness;
+			if (Fastener is Fasteners.FastenerNail nail)
+			{
+				double nailPenetration = nail.Length - SteelPlateThickness;
+				if (nailPenetration <= 0)
+				{
+					throw new Exception("Nail length must exceed the outer steel plate thickness");
+				}
+				if (nailPenetration < TimberThickness)
+				{
+					bool isThreaded = nail.NailType == Fasteners.FastenerNail.NailTypes.AnnularRing || nail.NailType == Fasteners.FastenerNail.NailTypes.Twisted;
+					double minLateralPenetration = (isThreaded ? 6.0 : 8.0) * nail.Diameter;
+					if (nailPenetration < minLateralPenetration)
+					{
+						throw new Exception(String.Format("The nail pointside penetration length ({0}mm) should be at least {1}mm ({2}d according to EN 1995-1-1 §8.3.1.2)", nailPenetration, minLateralPenetration, isThreaded ? 6 : 8));
+					}
+					effectiveTimberThickness = nailPenetration;
+				}
+			}
+
 			double capacity = 0;
 			double RopeEffectCapacity = 0;
 			if (RopeEffect)
@@ -100,7 +122,7 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 			//thin steel plate
 			//Failure mode a
 			FailureModes.Add("a");
-			Capacities.Add(0.4 * Fastener.Fhk * TimberThickness * Fastener.Diameter);
+			Capacities.Add(0.4 * Fastener.Fhk * effectiveTimberThickness * Fastener.Diameter);
 
 			//Failure mode b
 			FailureModes.Add("b");
@@ -111,10 +133,10 @@ namespace StructuralDesignKitLibrary.Connections.SteelTimberShear
 			//thick steel plate
 			//Failure mode 
 			FailureModes.Add("c");
-			Capacities.Add(Fastener.Fhk * TimberThickness * Fastener.Diameter);
+			Capacities.Add(Fastener.Fhk * effectiveTimberThickness * Fastener.Diameter);
 
 			FailureModes.Add("d");
-			capacity = Capacities[2] * (Math.Sqrt(2 + 4 * Fastener.MyRk / (Fastener.Fhk * Fastener.Diameter * Math.Pow(TimberThickness, 2))) - 1);
+			capacity = Capacities[2] * (Math.Sqrt(2 + 4 * Fastener.MyRk / (Fastener.Fhk * Fastener.Diameter * Math.Pow(effectiveTimberThickness, 2))) - 1);
 			if (RopeEffect) capacity += Math.Min(Fastener.MaxJohansenPart * capacity, RopeEffectCapacity);
 			Capacities.Add(capacity);
 

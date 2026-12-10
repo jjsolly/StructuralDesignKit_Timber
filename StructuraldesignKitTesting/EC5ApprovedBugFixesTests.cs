@@ -220,5 +220,38 @@ namespace StructuraldesignKitTesting
             double fhkOsbExcel = StructuralDesignKitExcel.ExcelFormulae.Fhk("Bolt_D12_Fu400", 0, "OSB3", 18.0);
             Assert.Equal(50.0 * Math.Pow(12.0, -0.6) * Math.Pow(18.0, 0.2), fhkOsbExcel, 6);
         }
+
+        [Fact]
+        public void PR9ReviewFixes_SingleOuterNailPenetration_And_BaubucheStrengthOverrides()
+        {
+            var c24 = new MaterialTimberSoftwood("C24");
+
+            // 1. SingleOuterSteelPlate with ropeEffect=false validates nail penetration and caps t1 to embedded length (§8.2.3(3) & §8.3.1.2)
+            var tooShortSmoothNail = new FastenerNail(FastenerNail.NailTypes.Round, 4.0, 20, 600, false); // 18mm < 8d (32mm) in 50mm blind timber
+            Assert.Throws<Exception>(() => new SingleOuterSteelPlate(tooShortSmoothNail, 2.0, 0, c24, 50.0, ropeEffect: false));
+
+            var zeroPenNail = new FastenerNail(FastenerNail.NailTypes.Round, 4.0, 4, 600, false); // 0mm penetration through 4mm plate
+            Assert.Throws<Exception>(() => new SingleOuterSteelPlate(zeroPenNail, 4.0, 0, c24, 50.0, ropeEffect: false));
+
+            // 40mm smooth nail (d=4mm) through 2mm plate into 80mm timber -> 38mm >= 8d (32mm); modes a, c, d must use t1=38mm, not 80mm
+            var blindSmoothNail = new FastenerNail(FastenerNail.NailTypes.Round, 4.0, 40, 600, false);
+            var blindConn = new SingleOuterSteelPlate(blindSmoothNail, 2.0, 0, c24, 80.0, ropeEffect: false);
+            var exact38Conn = new SingleOuterSteelPlate(blindSmoothNail, 2.0, 0, c24, 38.0, ropeEffect: false);
+            Assert.Equal(exact38Conn.Capacities[0], blindConn.Capacities[0], 6); // mode a
+            Assert.Equal(exact38Conn.Capacities[2], blindConn.Capacities[2], 6); // mode c
+            Assert.Equal(exact38Conn.Capacities[3], blindConn.Capacities[3], 6); // mode d
+
+            // 2. BauBuche preserves caller-overridden strengths across size-factor application and fire reduced-section cloning
+            var reducedBb = new MaterialTimberBaubuche("GL75h_Cl1");
+            reducedBb.Fmyk = 50.0;
+            var cs600 = new CrossSectionRectangular(120, 600, reducedBb);
+            Assert.Equal(50.0, ((IMaterialTimber)cs600.Material).Fmyk, 6);
+
+            var cs300 = new CrossSectionRectangular(120, 300, reducedBb);
+            Assert.Equal(50.0 * Math.Pow(600.0 / 300.0, 0.1), ((IMaterialTimber)cs300.Material).Fmyk, 6);
+
+            var csFire = cs300.ComputeReducedCrossSection(60, true, false, true, true); // top+bottom charred by 60 * 0.70 = 42mm each -> h = 216mm
+            Assert.Equal(50.0 * Math.Pow(600.0 / csFire.H, 0.1), ((IMaterialTimber)csFire.Material).Fmyk, 6);
+        }
     }
 }
